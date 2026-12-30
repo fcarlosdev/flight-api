@@ -1,0 +1,251 @@
+openapi: 3.1.0
+info:
+  title: Flight Data Management API
+  version: 2.0.0
+  description: |
+    REST API to manage and search flight data (challenge_flight_api, flight-api-v2).
+
+    * **Step 1** — CRUD over own flight records held in an in-memory H2 database.
+    * **Step 2** — searches with `origin` + `destination` additionally query the
+      external **CrazySupplier** API and merge its offers into the response
+      (fail-open: if the supplier is unavailable, own results are returned).
+
+    This file is the **contract source of truth** for the implementation; the
+    contract test (`OpenApiContractTest`) enforces that the live documentation
+    served at `/v3/api-docs` covers every operation defined here.
+    See `docs/spec/requirements.md` for requirement IDs (FR-xxx) referenced below.
+servers:
+  - url: http://localhost:8080
+    description: Local development
+tags:
+  - name: flights
+    description: Flight records owned by this system and merged supplier offers
+paths:
+  /api/v1/flights:
+    get:
+      tags: [flights]
+      operationId: searchFlights
+      summary: Search flights (own data + CrazySupplier)
+      description: |
+        Combines own (database) flights with CrazySupplier offers (FR-100).
+        All filters are optional and combined with **AND** semantics (FR-005);
+        results are sorted by `departureTime` ascending, then `airline` (FR-006).
+
+        CrazySupplier is queried only when **both** `origin` and `destination`
+        are present (FR-100 / A-008). Filters not supported by the supplier API
+        (`airline`, time ranges) are applied in-process to its results (FR-104).
+        Supplier failures degrade to own results only (FR-105).
+      parameters:
+        - name: origin
+          in: query
+          required: false
+          description: Departure airport code (3 letters, case-insensitive).
+          schema: { $ref: '#/components/schemas/AirportCode' }
+        - name: destination
+          in: query
+          required: false
+          description: Destination airport code (3 letters, case-insensitive).
+          schema: { $ref: '#/components/schemas/AirportCode' }
+        - name: airline
+          in: query
+          required: false
+          description: Airline name, exact match, case-insensitive.
+          schema: { type: string, minLength: 1, maxLength: 100 }
+        - name: departureFrom
+          in: query
+          required: false
+          description: 'Lower bound (inclusive) for departureTime. ISO_DATE_TIME, UTC (FR-005).'
+          schema: { type: string, format: date-time }
+        - name: departureTo
+          in: query
+          required: false
+          description: 'Upper bound (inclusive) for departureTime. ISO_DATE_TIME, UTC.'
+          schema: { type: string, format: date-time }
+        - name: arrivalFrom
+          in: query
+          required: false
+          description: 'Lower bound (inclusive) for arrivalTime. ISO_DATE_TIME, UTC.'
+          schema: { type: string, format: date-time }
+        - name: arrivalTo
+          in: query
+          required: false
+          description: 'Upper bound (inclusive) for arrivalTime. ISO_DATE_TIME, UTC.'
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Matching flights from own data and, when applicable, CrazySupplier.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Flight' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    post:
+      tags: [flights]
+      operationId: createFlight
+      summary: Create a flight record (FR-001)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FlightRequest' }
+      responses:
+        '201':
+          description: Flight created.
+          headers:
+            Location:
+              description: URI of the created flight.
+              schema: { type: string, format: uri }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Flight' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/flights/{id}:
+    parameters:
+      - $ref: '#/components/parameters/FlightId'
+    get:
+      tags: [flights]
+      operationId: getFlightById
+      summary: Get a flight by id (FR-002)
+      responses:
+        '200':
+          description: The flight.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Flight' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    put:
+      tags: [flights]
+      operationId: updateFlight
+      summary: Fully update a flight record (FR-003)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FlightRequest' }
+      responses:
+        '200':
+          description: Updated flight.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Flight' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [flights]
+      operationId: deleteFlight
+      summary: Delete a flight record (FR-004)
+      responses:
+        '204': { description: Flight deleted. }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  parameters:
+    FlightId:
+      name: id
+      in: path
+      required: true
+      description: Flight identifier.
+      schema: { type: integer, format: int64, minimum: 1 }
+  schemas:
+    AirportCode:
+      type: string
+      description: 3-letter IATA-style airport code; input is normalised to upper case (A-007).
+      pattern: '^[A-Za-z]{3}$'
+      minLength: 3
+      maxLength: 3
+      examples: [MAD, LHR]
+    FlightRequest:
+      type: object
+      description: Payload for create (POST) and full update (PUT).
+      required: [airline, supplier, fare, departureAirport, destinationAirport, departureTime, arrivalTime]
+      properties:
+        airline:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Airline name (FR-007a).
+          examples: [Iberia]
+        supplier:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 'Supplier providing the data (A-017).'
+          examples: [Amadeus]
+        fare:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 9999999999.99
+          description: Total price, tax included, max 2 decimals (FR-007c, A-013).
+          examples: [243.5]
+        departureAirport: { $ref: '#/components/schemas/AirportCode' }
+        destinationAirport: { $ref: '#/components/schemas/AirportCode' }
+        departureTime:
+          type: string
+          format: date-time
+          description: 'Departure time, ISO_DATE_TIME in UTC; missing offset is read as UTC (A-006).'
+          examples: ['2027-06-01T07:30:00Z']
+        arrivalTime:
+          type: string
+          format: date-time
+          description: Arrival time (ISO_DATE_TIME, UTC); must be after departureTime (FR-007e).
+          examples: ['2027-06-01T09:00:00Z']
+    Flight:
+      type: object
+      description: A flight as returned by the API (FR-001..004, FR-100..106).
+      required: [airline, supplier, fare, departureAirport, destinationAirport, departureTime, arrivalTime]
+      properties:
+        id:
+          type: ['integer', 'null']
+          format: int64
+          minimum: 1
+          description: Present for own flights; `null` for CrazySupplier offers (FR-106).
+        airline: { type: string, maxLength: 100, examples: [Iberia] }
+        supplier:
+          type: string
+          maxLength: 100
+          description: 'Data source — `CrazySupplier` for external offers (FR-102).'
+          examples: [CrazySupplier]
+        fare:
+          type: number
+          format: double
+          description: 'Total price (CrazySupplier: basePrice + tax, FR-102).'
+        departureAirport: { type: string, examples: [MAD] }
+        destinationAirport: { type: string, examples: [LHR] }
+        departureTime:
+          type: string
+          format: date-time
+          description: ISO_DATE_TIME in UTC.
+          examples: ['2027-06-01T07:30:00Z']
+        arrivalTime:
+          type: string
+          format: date-time
+          description: ISO_DATE_TIME in UTC.
+          examples: ['2027-06-01T09:00:00Z']
+    ProblemDetail:
+      type: object
+      description: RFC 9457 problem details (FR-008).
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer, minimum: 100, maximum: 599 }
+        detail: { type: string }
+        instance: { type: string }
+        errors:
+          type: object
+          additionalProperties: { type: string }
+          description: Field-level messages, present on validation failures (FR-007).
+          example: { fare: 'must be greater than or equal to 0', departureAirport: 'must match ^[A-Za-z]{3}$' }
+  responses:
+    BadRequest:
+      description: Validation or malformed input (FR-007, FR-009).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetail' }
+    NotFound:
+      description: Flight id does not exist (FR-002..004).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetail' }

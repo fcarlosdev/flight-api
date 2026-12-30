@@ -1,0 +1,40 @@
+# Test profile: shadows the main application.yml.
+# crazy-supplier is disabled by default so the whole suite runs offline (NFR-005);
+# WireMock-based tests override base-url/enabled via @DynamicPropertySource.
+spring:
+  application:
+    name: flight-api-v2
+  datasource:
+    url: jdbc:h2:mem:flightdb-test;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+  h2:
+    console:
+      enabled: false
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: 0
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+crazy-supplier:
+  enabled: false
+  base-url: http://localhost:1
+  connect-timeout: 500ms
+  read-timeout: 500ms
+
+app:
+  seed:
+    enabled: false
