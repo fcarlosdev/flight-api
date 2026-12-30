@@ -10,9 +10,10 @@ to spec IDs.**
 |---|---|
 | [`requirements.md`](requirements.md) | Functional (FR-xxx) & non-functional (NFR-xxx) requirements with acceptance criteria |
 | [`openapi.yaml`](openapi.yaml) | **API contract** (OpenAPI 3.1) — source of truth for the API surface |
-| [`design.md`](design.md) | Architecture, components, search flow, time zones, error model, config, test strategy |
-| [`assumptions.md`](assumptions.md) | A-001…A-018 — every open point of the challenge and how it was resolved |
-| [`adr/`](adr/) | Decision records: ADR-001 (H2 in-memory), ADR-002 (CrazySupplier client), ADR-003 (contract-first OpenAPI) |
+| [`design.md`](design.md) | Architecture, components, search flow, time zones, error model, config, test strategy (+ §9 planned v2 design) |
+| [`assumptions.md`](assumptions.md) | A-001…A-019 — every open point of the challenge and how it was resolved |
+| [`roadmap.md`](roadmap.md) | **Planned (v2) work** — tasks T-1…T-4: auth/rate-limiting, supplier resilience, de-duplication, pagination (draft IDs, contract deltas, pitfalls) |
+| [`adr/`](adr/) | Decision records: ADR-001 (H2 in-memory), ADR-002 (CrazySupplier client), ADR-003 (contract-first OpenAPI), ADR-004…ADR-007 (**Proposed** — planned v2 work) |
 
 ## Workflow
 
@@ -52,3 +53,18 @@ to spec IDs.**
 | NFR-004 problem+json | `FlightValidationTest.errorResponsesUseProblemJson` |
 | NFR-005 offline suite | entire `./mvnw verify` run (WireMock only, no external network) |
 | NFR-007 Java 25 / Boot 4.2.1 | `pom.xml` (enforced by toolchain/`--release 25`) |
+
+### PLANNED (v2 — specified in [`roadmap.md`](roadmap.md), **not implemented**, no tests yet)
+
+These draft IDs live in [`requirements.md`](requirements.md) §6 only; they are
+not in `openapi.yaml`, not in the main design sections, and have no tests.
+Each row becomes a real row above when its task (T-x) lands.
+
+| Requirement | Planned test(s) | Task |
+|---|---|---|
+| NFR-008 authentication | `SecurityIntegrationTest` (401/valid key/bypass) | T-1 |
+| NFR-009 rate limiting | `RateLimitIntegrationTest` (429 + `Retry-After`/`X-RateLimit-*`) | T-1 |
+| FR-110 supplier retries | `CrazySupplierResilienceTest` (attempts + backoff, no retry on 4xx) | T-2 |
+| FR-111 circuit breaker | `CrazySupplierResilienceTest` (open → skipped, `X-Supplier-Status`) | T-2 |
+| FR-112 de-duplication | `DeduplicationTest` (own wins, ±10 min tolerance, toggle) | T-3 |
+| FR-010 pagination | `PaginationIntegrationTest` (envelope, bounds, 400, totals) | T-4 |

@@ -3,7 +3,8 @@
 | | |
 |---|---|
 | **Status** | Approved |
-| **Version** | 1.0 (2026-12-30) |
+| **Version** | 1.1 (2026-12-30) |
+| **Changelog** | 1.1 — added §6 *planned (v2)* requirements (FR-010, FR-110…NFR-009), NFR-005 scoped to implemented requirements; no behavioural change · 1.0 — initial |
 | **Source** | `challenge_flight_api.pdf` (Step 1: Flight Data API, Step 2: CrazySupplier integration) |
 | **Contract** | [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1) |
 | **Traceability** | [`README.md`](README.md) → Traceability matrix (FR → test) |
@@ -148,7 +149,7 @@ returned; no de-duplication is performed (A-012).
 | **NFR-002** | Storage is an **in-memory H2** database for this iteration (schema created at startup); persistence is isolated behind Spring Data JPA so a persistent RDBMS can be swapped without touching the domain (ADR-001). |
 | **NFR-003** | All externalised configuration lives in `application.yml` and is overridable via environment variables (`CRAZY_SUPPLIER_BASE_URL`, `CRAZY_SUPPLIER_ENABLED`, …). |
 | **NFR-004** | All error responses follow FR-008 (`application/problem+json`). |
-| **NFR-005** | Every FR has at least one automated test; `./mvnw verify` is green with no network access required (CrazySupplier is stubbed with WireMock). |
+| **NFR-005** | Every FR has at least one automated test; `./mvnw verify` is green with no network access required (CrazySupplier is stubbed with WireMock). Applies to **implemented** FRs; the §6 planned initiatives gain their own tests when implemented. |
 | **NFR-006** | The service starts on port 8080 (configurable), logs request-relevant events and the CrazySupplier degradation warnings (FR-105) at `WARN`, and never logs full stack traces of expected external failures. |
 | **NFR-007** | Java 25 (LTS), Spring Boot 4.2.1, Maven wrapper. |
 
@@ -183,3 +184,29 @@ Scenario: invalid input (FR-007)
   When POST /api/v1/flights is called
   Then 400 application/problem+json with errors for both fields
 ```
+
+---
+
+## 6. Planned requirements (v2 — not implemented)
+
+The following IDs are **specified but not implemented** in v1. They were out of
+scope under assumptions A-011, A-012, A-015 and A-016; each is now planned as
+its **own implementation task** in [`roadmap.md`](roadmap.md), with the
+decision recorded in an ADR (`Status: Proposed`). The contract
+(`openapi.yaml`), the main design sections and the traceability matrix
+deliberately do not contain them yet — they move into the sections above when
+their task lands.
+
+| Draft ID | Requirement (summary) | Task | Decision |
+|---|---|---|---|
+| **NFR-008** | **Authentication** — every `/api/v1/**` call presents an `X-API-Key`; missing/unknown key → `401` problem+json; keys from configuration, `security.enabled=false` bypass | T-1 | [ADR-005](adr/ADR-005-authentication-rate-limiting.md) |
+| **NFR-009** | **Rate limiting** — per-caller buckets (stricter for search than CRUD); over limit → `429` + `Retry-After` + `X-RateLimit-Limit`/`X-RateLimit-Remaining` | T-1 | [ADR-005](adr/ADR-005-authentication-rate-limiting.md) |
+| **FR-110** | **Supplier retries** — ≤2 attempts, exponential backoff with jitter, only on connect/timeout/5xx, under an overall deadline (amends FR-108) | T-2 | [ADR-006](adr/ADR-006-supplier-resilience.md) |
+| **FR-111** | **Supplier circuit breaker** — opens after repeated failures; while open the supplier is skipped and fail-open (FR-105) still applies (amends FR-108) | T-2 | [ADR-006](adr/ADR-006-supplier-resilience.md) |
+| **FR-112** | **De-duplication** — a supplier offer matching an own record (airline + route, departure/arrival within ±10 min) is dropped; the own record wins (supersedes FR-109) | T-3 | [ADR-007](adr/ADR-007-deduplication.md) |
+| **FR-010** | **Pagination** — `page`/`size` on search; `200` becomes the envelope `{items, page, size, totalElements, totalPages}` — breaking → contract `v3.0.0` (extends FR-007f, supersedes A-015) | T-4 | [ADR-004](adr/ADR-004-pagination.md) |
+
+IDs above are **drafts but stable**: rows move into §2/§3/§4 (and FR-108 /
+FR-109 are rewritten) when the corresponding task is implemented. Sequencing,
+per-task acceptance criteria, contract deltas and pitfalls:
+[`roadmap.md`](roadmap.md).

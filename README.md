@@ -64,10 +64,22 @@ stub instead.
 
 - [Requirements + traceability matrix](docs/spec/README.md) — FR-xxx → test names
 - [Assumptions](docs/spec/assumptions.md) — A-001 … A-019 (incl. why HTTP/1.1 and the Jetty BOM override)
-- [Design](docs/spec/design.md) — components and search flow
-- [ADRs](docs/spec/adr/) — 001 in-memory H2, 002 CrazySupplier client, 003 contract-first OpenAPI
+- [Design](docs/spec/design.md) — components and search flow (§9: planned v2 design)
+- [Roadmap](docs/spec/roadmap.md) — planned (v2) work as separate tasks T-1…T-4
+- [ADRs](docs/spec/adr/) — 001 in-memory H2, 002 CrazySupplier client, 003 contract-first OpenAPI, 004–007 planned v2 work (Proposed)
 
-## Out of scope (v1)
+## Roadmap — planned (v2)
 
-Pagination, authentication/rate limiting, retries/circuit breaking, and
-de-duplication of supplier vs. own results — see assumptions A-011/A-012/A-015/A-016.
+Not implemented yet (assumptions A-011/A-012/A-015/A-016). Each item is its
+**own implementation task** with acceptance criteria, contract deltas, config,
+tests and pitfalls in [`docs/spec/roadmap.md`](docs/spec/roadmap.md):
+
+| Task | Initiative | Draft IDs | Decision |
+|---|---|---|---|
+| T-1 | Authentication + rate limiting | NFR-008, NFR-009 | [ADR-005](docs/spec/adr/ADR-005-authentication-rate-limiting.md) |
+| T-2 | Supplier retries + circuit breaker | FR-110, FR-111 | [ADR-006](docs/spec/adr/ADR-006-supplier-resilience.md) |
+| T-3 | De-duplication (supplier vs own) | FR-112 | [ADR-007](docs/spec/adr/ADR-007-deduplication.md) |
+| T-4 | Pagination (envelope response — breaking → contract v3.0.0) | FR-010 | [ADR-004](docs/spec/adr/ADR-004-pagination.md) |
+
+Implemented behaviour is unchanged: `openapi.yaml` and the test suite (56
+tests) still describe v1 only.

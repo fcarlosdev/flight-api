@@ -136,3 +136,85 @@ Client                FlightController      FlightSearchService         CrazySup
 | Contract | `OpenApiContractTest` | NFR-001: generated `/v3/api-docs` ⊇ static `openapi.yaml` |
 
 All tests run offline: CrazySupplier is always a local WireMock stub (NFR-005).
+
+---
+
+## 9. Planned design (v2 — not implemented)
+
+Everything below is **specified but not implemented** — it belongs to the four
+roadmap tasks in [`roadmap.md`](roadmap.md) (T-1…T-4), each implemented in its
+own session/PR. The decisions are recorded in
+[`adr/`](adr/) ADR-004…ADR-007 (`Status: Proposed`). `openapi.yaml` does not
+contain these behaviours yet; when a task lands, its §9 rows are promoted into
+the main sections above and §9 keeps only the remaining tasks.
+
+### 9.1 Pipeline insertion points
+
+```
+parse (FR-007f)
+  → own query (FR-002 / FR-006)
+  → supplier call (FR-101) ── wrapped by resilience4j Retry + CircuitBreaker   [T-2: FR-110/FR-111]
+  → map + filter in process (FR-102 / FR-104)
+  → merge + supplier-only filter (FR-103)
+  → DE-DUPLICATE cross-source, own record wins (FR-112)                        [T-3]
+  → sort (FR-006)
+  → SLICE page/size → envelope response (FR-010)                              [T-4]
+
+HTTP edge (before the controller):                                          [T-1]
+  RateLimitFilter (NFR-009) → ApiKeyAuth filter (NFR-008) → FlightController
+```
+
+Dedup runs **before** pagination so `totalElements` counts unique flights —
+this is why T-4 depends on T-3.
+
+### 9.2 Planned components
+
+| Component | Package | Task | Notes |
+|---|---|---|---|
+| `ResilienceConfig` | `config` | T-2 | resilience4j `Retry` + `CircuitBreaker` instances built from `CrazySupplierProperties`; decorates the existing client call — `CrazySupplierClient`'s signature and fail-open boundary stay unchanged |
+| `SecurityConfig` | `config` | T-1 | stateless `SecurityFilterChain`: `X-API-Key` header check, CSRF off, no sessions, `security.enabled=false` bypass, docs endpoints (`/v3/api-docs`, `/swagger-ui/**`) permitted |
+| `RateLimitFilter` | `web` (new) | T-1 | resilience4j `RateLimiter` keyed by API key (client IP before auth); emits `429` problem+json + `Retry-After` + `X-RateLimit-Limit`/`X-RateLimit-Remaining` |
+| `Deduplicator` | `service` (new) | T-3 | pure static helper `merge(List<Flight> own, List<Flight> supplier)`; tolerant match key (ADR-007); toggled by `app.search.dedup.*` |
+| `FlightPage` | `web.dto` (new) | T-4 | envelope record `{items, page, size, totalElements, totalPages}`; `FlightSearchService` returns it instead of `List<Flight>` |
+
+Existing components touched: `FlightSearchService.search()` gains the dedup
+step (T-3) and the slice step (T-4); `FlightValidationAdvice` gains `401`/`429`
+rendering (T-1); `CrazySupplierClient` reports a supplier status used for the
+`X-Supplier-Status` header (T-2).
+
+### 9.3 Planned error-model additions
+
+| HTTP | `type` (RFC 9457) | When | Task |
+|---|---|---|---|
+| `401` | `…/unauthorized` | Missing or unknown `X-API-Key` on `/api/v1/**` | T-1 |
+| `429` | `…/rate-limit-exceeded` | Caller over its bucket; plus `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining` headers | T-1 |
+| `400` | `…/validation-failed` (existing) | Invalid `page`/`size` query params (extends FR-007f) | T-4 |
+
+Search `200` additionally gains the `X-Supplier-Status` response header
+(`closed` | `degraded` | `open` | `disabled`) — T-2.
+
+### 9.4 Planned configuration keys
+
+| Key | Planned default | Task |
+|---|---|---|
+| `security.enabled` | `true` (`false` in tests/dev) | T-1 |
+| `security.api-keys` | `[]` (list of valid keys) | T-1 |
+| `rate-limit.search.*` (requests per period, period, burst) | stricter bucket, e.g. 60/min | T-1 |
+| `rate-limit.crud.*` | looser bucket, e.g. 120/min | T-1 |
+| `crazy-supplier.overall-deadline` | `5s` | T-2 |
+| `crazy-supplier.retry.*` (max-attempts, initial/max backoff) | 2, 200ms, 1s | T-2 |
+| `crazy-supplier.circuit-breaker.*` (window, failure-rate, open-duration, slow-call) | 10, 50%, 10s, 3s | T-2 |
+| `app.search.dedup.enabled` | `true` | T-3 |
+| `app.search.dedup.time-tolerance` | `PT10M` | T-3 |
+| `page`/`size` defaults and max (constants or config) | 0 / 20 / 100 | T-4 |
+
+### 9.5 Planned tests
+
+| Test | Verifies | Task |
+|---|---|---|
+| `SecurityIntegrationTest` | 401 on missing/unknown key, 200 on valid key, bypass with `security.enabled=false` | T-1 |
+| `RateLimitIntegrationTest` | 429 + `Retry-After`/`X-RateLimit-*` after the bucket empties; search bucket stricter than CRUD | T-1 |
+| `CrazySupplierResilienceTest` (WireMock) | ≤2 attempts + backoff, no retry on 4xx, breaker opens and skips the call, `X-Supplier-Status` values, fail-open preserved | T-2 |
+| `DeduplicationTest` | same flight from both sources → one row (own keeps `id`), ±10 min tolerance, toggle off, own-vs-own untouched | T-3 |
+| `PaginationIntegrationTest` | envelope fields, page beyond end → empty `items`, invalid `page`/`size` → 400, stable/disjoint pages, totals after dedup | T-4 |
+| `OpenApiContractTest` (extended) | each task's contract delta (T-1 securitySchemes + 401/429, T-2 `X-Supplier-Status`, T-4 `page`/`size` + `FlightPage`) | per task |
