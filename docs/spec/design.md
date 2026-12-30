@@ -1,4 +1,4 @@
-# Design — flight-api-v2
+# Design — flight-api
 
 Derived from [`requirements.md`](requirements.md); decisions recorded as ADRs in
 [`adr/`](adr/). The API surface is defined in [`openapi.yaml`](openapi.yaml).
@@ -18,7 +18,7 @@ Derived from [`requirements.md`](requirements.md); decisions recorded as ADRs in
 
 ```
 com.example.flightapi
-├── FlightApiV2Application          # entry point + Clock bean (UTC)
+├── FlightApiApplication          # entry point + Clock bean (UTC)
 ├── config
 │   ├── CrazySupplierProperties     # crazy-supplier.* (enabled, base-url, timeouts)
 │   ├── RestClientConfig            # RestClient wired with connect/read timeouts

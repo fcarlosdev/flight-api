@@ -1,4 +1,4 @@
-# flight-api-v2 — Flight Data Management API
+# flight-api — Flight Data Management API
 
 REST API for managing and searching flight data (challenge step 1 + step 2):
 

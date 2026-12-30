@@ -13,10 +13,10 @@ import org.springframework.context.annotation.Bean;
  */
 @SpringBootApplication
 @ConfigurationPropertiesScan
-public class FlightApiV2Application {
+public class FlightApiApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(FlightApiV2Application.class, args);
+		SpringApplication.run(FlightApiApplication.class, args);
 	}
 
 	@Bean

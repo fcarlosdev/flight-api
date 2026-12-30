@@ -3,7 +3,7 @@ info:
   title: Flight Data Management API
   version: 2.0.0
   description: |
-    REST API to manage and search flight data (challenge_flight_api, flight-api-v2).
+    REST API to manage and search flight data (challenge_flight_api, flight-api).
 
     * **Step 1** — CRUD over own flight records held in an in-memory H2 database.
     * **Step 2** — searches with `origin` + `destination` additionally query the

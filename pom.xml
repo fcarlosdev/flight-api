@@ -9,9 +9,9 @@
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.example</groupId>
-	<artifactId>flight-api-v2</artifactId>
+	<artifactId>flight-api</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>flight-api-v2</name>
+	<name>flight-api</name>
 	<description>Flight Data Management Application</description>
 	<url/>
 	<licenses>

@@ -1,4 +1,4 @@
-# Requirements Specification — flight-api-v2
+# Requirements Specification — flight-api
 
 | | |
 |---|---|

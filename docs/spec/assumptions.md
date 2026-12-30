@@ -1,4 +1,4 @@
-# Assumptions — flight-api-v2
+# Assumptions — flight-api
 
 The challenge document leaves several points open. These assumptions were made
 to reach a production-ready implementation; each one is referenced from

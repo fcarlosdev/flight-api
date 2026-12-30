@@ -3,7 +3,7 @@
 # WireMock-based tests override base-url/enabled via @DynamicPropertySource.
 spring:
   application:
-    name: flight-api-v2
+    name: flight-api
   datasource:
     url: jdbc:h2:mem:flightdb-test;DB_CLOSE_DELAY=-1
     driver-class-name: org.h2.Driver

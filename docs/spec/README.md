@@ -1,4 +1,4 @@
-# Specification — flight-api-v2
+# Specification — flight-api
 
 Spec-driven development workspace for the *Flight Data Management Application*
 challenge. **Specs are written first; code and tests follow and are traced back
@@ -48,7 +48,7 @@ to spec IDs.**
 | FR-108 timeouts | `CrazySupplierClientTest.onTimeoutReturnsEmpty` (read-timeout budget) |
 | FR-109 no dedup | `CrazySupplierSearchIntegrationTest.duplicatesAreKept` |
 | NFR-001 OpenAPI docs + parity | `OpenApiContractTest.generatedDocsCoverContractOperations`, `searchExposesContractParameters`, `swaggerUiIsServed` |
-| NFR-002 in-memory H2 | `FlightApiV2ApplicationTests.contextLoads` (H2 datasource) + repository round-trip in CRUD test |
+| NFR-002 in-memory H2 | `FlightApiApplicationTests.contextLoads` (H2 datasource) + repository round-trip in CRUD test |
 | NFR-004 problem+json | `FlightValidationTest.errorResponsesUseProblemJson` |
 | NFR-005 offline suite | entire `./mvnw verify` run (WireMock only, no external network) |
 | NFR-007 Java 25 / Boot 4.2.1 | `pom.xml` (enforced by toolchain/`--release 25`) |
